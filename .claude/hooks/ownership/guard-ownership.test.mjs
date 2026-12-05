@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { checkToolCall, ownersOf, toProjectPath } from './guard-ownership.mjs'
+import { checkToolCall, ownersOf, resolveAgentType, toProjectPath } from './guard-ownership.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..', '..', '..')
@@ -71,5 +72,41 @@ describe('הסקריפט כ-hook', () => {
   })
   it('קלט פגום נחסם', () => {
     expect(JSON.parse(run('not json').stdout).hookSpecificOutput.permissionDecision).toBe('deny')
+  })
+})
+
+describe('teammate ששמו שונה מסוגו', () => {
+  const script = join(here, 'ownership-guard.mjs')
+  const session_id = 'abcd1234-0000'
+  // תיקיית בית זמנית עם תצורת צוות; homedir() קורא USERPROFILE ב-Windows ו-HOME אחרת.
+  const runWithTeam = (config, input) => {
+    const home = mkdtempSync(join(tmpdir(), 'ownership-'))
+    try {
+      const dir = join(home, '.claude', 'teams', 'session-abcd1234')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'config.json'), config)
+      return spawnSync(process.execPath, [script], {
+        input: JSON.stringify({ ...input, session_id }),
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+        encoding: 'utf8',
+        timeout: 10000,
+      })
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  }
+  const team = JSON.stringify({ members: [{ name: 'state', agentType: 'state-agent' }] })
+  const decision = (r) => (r.stdout === '' ? 'allow' : JSON.parse(r.stdout).hookSpecificOutput.permissionDecision)
+
+  it('resolveAgentType מתרגם שם לסוג ומשאיר ערך לא מוכר', () => {
+    expect(resolveAgentType('state', JSON.parse(team).members)).toBe('state-agent')
+    expect(resolveAgentType('Explore', JSON.parse(team).members)).toBe('Explore')
+  })
+  it('נחסם בקובץ זר ומותר בקובץ שלו', () => {
+    expect(decision(runWithTeam(team, edit('state', 'src/lib/scanTree.ts')))).toBe('deny')
+    expect(decision(runWithTeam(team, edit('state', 'src/state/searchReducer.ts')))).toBe('allow')
+  })
+  it('תצורת צוות פגומה חוסמת', () => {
+    expect(decision(runWithTeam('not json', edit('state', 'src/state/searchReducer.ts')))).toBe('deny')
   })
 })

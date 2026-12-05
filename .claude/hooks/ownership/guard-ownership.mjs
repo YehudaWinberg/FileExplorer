@@ -39,6 +39,11 @@ export function checkEdit(agentType, filePath, root, owners) {
   )
 }
 
+// teammate מדווח ב-agent_type את שמו ולא את סוגו, והבעלות מוגדרת לפי הסוג.
+export function resolveAgentType(agentType, members = []) {
+  return members.find((m) => m.name === agentType)?.agentType ?? agentType
+}
+
 export function checkToolCall(input, owners, fallbackRoot = process.cwd()) {
   if (input === null || typeof input !== 'object') return deny('קלט ה-hook לא תקין, לכן הפעולה נחסמה.')
   if (!EDIT_TOOLS.includes(input.tool_name)) return ALLOW
