@@ -64,5 +64,8 @@ export function buildEntry(input, now = new Date()) {
     event,
     tool: !isStop && typeof input.tool_name === 'string' ? input.tool_name : null,
     target: isStop ? null : sanitizeTarget(extractTarget(input.tool_input)),
+    // מזהה הסוכן קיים רק כשה-hook רץ בתוך subagent/teammate; בסשן הראשי השדות חסרים.
+    ...(typeof input.agent_id === 'string' && { agent_id: input.agent_id }),
+    ...(typeof input.agent_type === 'string' && { agent_type: input.agent_type }),
   }
 }

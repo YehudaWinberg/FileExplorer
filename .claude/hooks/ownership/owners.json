@@ -1,0 +1,17 @@
+{
+  "leader": "ראש הצוות (הסשן הראשי)",
+  "agents": {
+    "presentation-agent": {
+      "owns": ["src/components/", "src/styles/"],
+      "except": ["src/components/FileSearch.test.tsx"]
+    },
+    "state-agent": {
+      "owns": ["src/state/"],
+      "except": ["src/state/useExplorer.ts", "src/state/useSearch.ts"]
+    },
+    "core-logic-agent": {
+      "owns": ["src/lib/"],
+      "except": ["src/lib/models/", "src/lib/fileSystem.ts", "src/lib/testFixtures.ts"]
+    }
+  }
+}

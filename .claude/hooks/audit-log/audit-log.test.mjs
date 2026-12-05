@@ -62,6 +62,11 @@ describe('בניית רשומה', () => {
     expect(entry).toEqual({ timestamp: localIso(now), session_id: 's1', event: 'PostToolUse', tool: 'Edit', target: 'src/a.ts' })
     expect(entry.timestamp).toMatch(/^2026-11-20T10:05:03[+-]\d\d:\d\d$/)
   })
+  it('agent_id ו-agent_type נרשמים רק כשהם קיימים בקלט', () => {
+    const base = { hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'a' } }
+    expect(buildEntry({ ...base, agent_id: 'agent-1', agent_type: 'Explore' }, now)).toMatchObject({ agent_id: 'agent-1', agent_type: 'Explore' })
+    expect(buildEntry(base, now)).not.toHaveProperty('agent_id')
+  })
   it('Stop: tool ו-target הם null', () => {
     const entry = buildEntry({ hook_event_name: 'Stop', session_id: 's1', tool_name: 'Bash', tool_input: { command: 'x' } }, now)
     expect(entry).toMatchObject({ event: 'Stop', tool: null, target: null })
