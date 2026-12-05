@@ -1050,6 +1050,33 @@ button.crumb:hover {
   border-bottom: 1px solid var(--border);
 }
 
+.filter-chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 24px;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-layer);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.filter-chip:hover {
+  background: var(--bg-hover);
+}
+
 .result-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 36% 90px;

@@ -33,6 +33,8 @@ const listings: Record<string, FileSystemEntry[]> = {
 /** כשה-gate פעיל, קריאות listNames ממתינות עד ש-`release` נקרא (סריקה "בדרך"). */
 let gate: { wait: Promise<void>; release: () => void } | null
 let listNamesCalls: string[]
+/** גודל בבתים שמחזיר getFile לפי שם (ברירת מחדל 1). */
+let fileSizes: Record<string, number>
 let heldFolders: Record<string, Promise<void> | undefined>
 const rootScans = () => listNamesCalls.filter((id) => id === 'root').length
 let pickFolder: ReturnType<typeof vi.fn<FileSystemAdapter['pickFolder']>>
@@ -50,7 +52,7 @@ function makeAdapter(): FileSystemAdapter {
       if (gate) await gate.wait
       return listings[f.id] ?? []
     },
-    getFile: async (entry) => new File(['x'], entry.name),
+    getFile: async (entry) => new File(['x'.repeat(fileSizes[entry.name] ?? 1)], entry.name),
   }
 }
 
@@ -92,6 +94,7 @@ async function openRoot() {
 beforeEach(() => {
   gate = null
   listNamesCalls = []
+  fileSizes = {}
   heldFolders = {}
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 })
@@ -690,5 +693,26 @@ describe('review patches', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'חזרה' })))
     await flush()
     expect(animated()).toBe(0)
+  })
+})
+
+describe('advanced search filters', () => {
+  it('filters by size through the whole app, and removing the chip widens the results', async () => {
+    fileSizes = { 'report-final.pdf': 2048 }
+    await openRoot()
+    await type('*.pdf size:>1kb')
+    await advance(300)
+    await flush()
+    const results = () => listNames().map((r) => r.textContent).join()
+    expect(listNames()).toHaveLength(1)
+    expect(results()).toContain('report-final.pdf')
+
+    const chips = screen.getByRole('group', { name: 'מסננים פעילים' })
+    await act(async () => fireEvent.click(within(chips).getByRole('button', { name: /^הסרת המסנן/ })))
+    await flush()
+    expect(listNames()).toHaveLength(2)
+    expect(results()).toContain('Report.pdf')
+    expect(searchBox().value).toBe('*.pdf')
+    expect(screen.queryByRole('group', { name: 'מסננים פעילים' })).toBeNull()
   })
 })

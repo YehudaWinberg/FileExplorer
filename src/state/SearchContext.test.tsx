@@ -198,6 +198,17 @@ describe('SearchProvider', () => {
 })
 
 
+describe('SearchProvider query filters', () => {
+  it('scans with the parsed pattern and filters, keeping the raw string in the location', async () => {
+    mount(makeAdapter().adapter)
+    act(() => api.explorer.actions.goTo({ type: 'folder', folder: root }))
+    act(() => api.search.actions.start('txt -a'))
+    await waitFor(() => expect(api.search.session?.status).toBe('done'))
+    expect(loc()).toEqual({ type: 'search', root, pattern: 'txt -a' })
+    expect(names()).toEqual(['b.txt'])
+  })
+})
+
 describe('SearchProvider pause and resume', () => {
   /** root: a.txt + sub; sub: b.txt. הקריאה לתיקיית sub מוחזקת עד שהבדיקה משחררת אותה. */
   function holdSub() {

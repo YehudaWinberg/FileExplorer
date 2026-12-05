@@ -106,6 +106,19 @@ describe('searchReducer', () => {
   })
 })
 
+describe('parsed query', () => {
+  it('keeps the raw pattern and stores the parsed filters, using the given now', () => {
+    const action: SearchAction = { type: 'start', runId: 1, root, pattern: 'report modified:<7d', now: 1000 }
+    const state = run(action)
+    expect(state?.pattern).toBe('report modified:<7d')
+    expect(state?.query).toMatchObject({
+      pattern: 'report',
+      filters: [{ kind: 'modified', token: 'modified:<7d', op: '<', days: 7, now: 1000 }],
+    })
+    expect(run(action)).toEqual(state)
+  })
+})
+
 describe('result cap (2.3)', () => {
   const fill = (n: number): SearchAction[] =>
     Array.from({ length: n }, (_, i) => ({ type: 'result', runId: 1, result: result(`f${i}.txt`) }) as SearchAction)

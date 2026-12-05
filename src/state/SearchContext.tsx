@@ -10,6 +10,7 @@ import {
 import { normalizePattern, type FileSystemEntry, type FolderRef } from '../lib/models/entry'
 import { scanTree } from '../lib/scanTree'
 import { compilePattern } from '../lib/utils/pattern'
+import type { ParsedQuery } from '../lib/utils/query'
 import { RESULT_CAP, searchReducer } from './searchReducer'
 import { useExplorer } from './useExplorer'
 import { SearchContext, type EntryDetails, type SearchActions, type SearchContextValue } from './useSearch'
@@ -90,7 +91,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       abortRun()
       const runId = ++runIdRef.current
       launchedRunRef.current = null
-      dispatch({ type: 'start', runId, root, pattern })
+      dispatch({ type: 'start', runId, root, pattern, now: Date.now() })
       return runId
     },
     [abortRun],
@@ -150,10 +151,10 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   }, [abortRun, cancelScheduled])
 
   const runSearch = useCallback(
-    async (runId: number, root: FolderRef, pattern: string) => {
+    async (runId: number, root: FolderRef, pattern: string, query?: ParsedQuery) => {
       const controller = new AbortController()
       controllerRef.current = controller
-      const scan = scanTree(adapter, root, compilePattern(pattern), controller.signal)
+      const scan = scanTree(adapter, root, compilePattern(query?.pattern ?? pattern), controller.signal, query?.filters)
       let received = 0
       let capped = false
       try {
@@ -200,7 +201,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     }
     if (session.status !== 'scanning' || launchedRunRef.current === session.runId) return
     launchedRunRef.current = session.runId
-    void runSearch(session.runId, session.root, session.pattern)
+    void runSearch(session.runId, session.root, session.pattern, session.query)
   }, [location, session, begin, runSearch])
 
   // יציאה מ-`search` (back/forward) בזמן סריקה משהה אותה ושומרת את הסשן (AD-3).

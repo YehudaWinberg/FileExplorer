@@ -1,5 +1,6 @@
 import type { FolderRef } from '../lib/models/entry'
 import type { SearchResult } from '../lib/scanTree'
+import { parseQuery, type ParsedQuery } from '../lib/utils/query'
 
 /**
  * idle אינו סטטוס של סשן (אין סשן). מעברים: scanning <-> paused; scanning/paused -> stopped;
@@ -23,7 +24,10 @@ export function progressPercent(status: SearchStatus, count: number): number {
 export interface SearchSession {
   runId: number
   root: FolderRef
+  /** המחרוזת הגולמית כפי שהוקלדה (כולל אופרטורים). */
   pattern: string
+  /** `pattern` אחרי ניתוח; מוגדר רק כשיש מסננים. */
+  query?: ParsedQuery
   status: SearchStatus
   /** בסדר ההגעה, בלי מיון. */
   results: SearchResult[]
@@ -35,7 +39,8 @@ export type SearchState = SearchSession | null
 
 /** כל action של סריקה נושא `runId`; action עם `runId` שונה מזה שבסשן מתעלמים ממנו. */
 export type SearchAction =
-  | { type: 'start'; runId: number; root: FolderRef; pattern: string }
+  /** `now` הוא נקודת הייחוס של מסנני `modified` יחסיים; הקורא מעביר אותו כדי שה-reducer יהיה דטרמיניסטי. */
+  | { type: 'start'; runId: number; root: FolderRef; pattern: string; now?: number }
   | { type: 'result'; runId: number; result: SearchResult }
   | { type: 'finished'; runId: number }
   | { type: 'pause'; runId: number }
@@ -47,8 +52,10 @@ export type SearchAction =
 
 export function searchReducer(state: SearchState, action: SearchAction): SearchState {
   if (action.type === 'start') {
-    const { runId, root, pattern } = action
-    return { runId, root, pattern, status: 'scanning', results: [], count: 0, sortedByScore: false }
+    const { runId, root, pattern, now } = action
+    const parsed = parseQuery(pattern, now)
+    const query = parsed.filters.length > 0 ? parsed : undefined
+    return { runId, root, pattern, query, status: 'scanning', results: [], count: 0, sortedByScore: false }
   }
   if (action.type === 'clear') return null
   if (!state || state.runId !== action.runId) return state

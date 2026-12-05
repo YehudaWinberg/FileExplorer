@@ -8,6 +8,7 @@ import { useSearch } from '../state/useSearch'
 import { CAPPED_MESSAGE, STOPPED_MESSAGE } from '../state/searchReducer'
 import { useVisibleEntries } from '../state/selectors'
 import { EmptyState } from './EmptyState'
+import { FilterChips } from './FilterChips'
 import { FileKindIcon, SortArrowIcon } from './icons'
 import { ProximityRing } from './ProximityRing'
 
@@ -139,6 +140,7 @@ export function SearchResults() {
   return (
     <div className="file-view">
       <SortBar />
+      <FilterChips root={location.root} />
       {choice && choiceParent && (
         <ChoiceDialog
           entry={choice}

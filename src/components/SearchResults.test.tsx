@@ -141,6 +141,60 @@ describe('SearchResults', () => {
 })
 
 
+describe('active filter chips', () => {
+  const group = () => screen.queryByRole('group', { name: 'מסננים פעילים' })
+  const chipNames = () => within(group()!).getAllByRole('button').map((chip) => chip.getAttribute('aria-label'))
+
+  it('renders nothing for a query without operators', async () => {
+    const { adapter } = makeAdapter()
+    mount(adapter)
+    search('*.txt')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(group()).toBeNull()
+  })
+
+  it('labels every filter kind in Hebrew, also when there are no results', async () => {
+    const { adapter } = makeAdapter()
+    mount(adapter)
+    search('zzz size:>1MB modified:<7d modified:>=2026-01-01 type:image -draft')
+    expect(await screen.findByText('לא נמצאו תוצאות')).toBeTruthy()
+    expect(chipNames()).toEqual([
+      'הסרת המסנן גודל מעל 1MB',
+      'הסרת המסנן שונה לפני פחות מ-7 ימים',
+      'הסרת המסנן שונה החל מ-2026-01-01',
+      'הסרת המסנן סוג: תמונה',
+      'הסרת המסנן ללא: draft',
+    ])
+  })
+
+  it('removes only the clicked filter, even among identical ones, and searches again', async () => {
+    const { adapter } = makeAdapter()
+    mount(adapter)
+    search('*.txt -deep -deep')
+    await waitFor(() => expect(rowNames()).toEqual(['top.txt']))
+    const [, second] = within(group()!).getAllByRole('button')
+    second.focus()
+    fireEvent.click(second)
+    expect(api.search.session?.pattern).toBe('*.txt -deep')
+    expect(chipNames()).toEqual(['הסרת המסנן ללא: deep'])
+    expect(document.activeElement).toBe(within(group()!).getByRole('button'))
+
+    fireEvent.click(within(group()!).getByRole('button'))
+    expect(api.search.session?.pattern).toBe('*.txt')
+    expect(group()).toBeNull()
+    await waitFor(() => expect(rowNames()).toEqual(['top.txt', 'deep.txt']))
+  })
+
+  it('returns to the root folder when the last filter of a filters-only query is removed', async () => {
+    const { adapter } = makeAdapter()
+    mount(adapter)
+    search('type:folder')
+    fireEvent.click(await screen.findByRole('button', { name: 'הסרת המסנן סוג: תיקייה' }))
+    expect(api.explorer.location).toEqual({ type: 'folder', folder: root })
+    expect(api.search.session).toBeNull()
+  })
+})
+
 describe('one-click preview (4.1)', () => {
   it('shows folder details without a preview when a folder result is selected', async () => {
     const { adapter } = makeAdapter()

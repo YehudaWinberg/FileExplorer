@@ -3,6 +3,7 @@ import { FsError, type FileSystemAdapter } from './fileSystem'
 import type { FileSystemEntry, FolderRef } from './models/entry'
 import { scanTree, SKIP_DIRS, type SearchResult } from './scanTree'
 import { compilePattern } from './utils/pattern'
+import { parseQuery } from './utils/query'
 
 type Fail = 'permission' | 'not-found' | 'unknown'
 type Node = string | { dir: string; children: Node[]; fail?: Fail }
@@ -175,6 +176,65 @@ describe('scanTree does not enforce a result cap (AD-8)', () => {
     const files = Array.from({ length: 650 }, (_, i) => `f${i}.txt`)
     const results = await collect(run({ children: files }, '*.txt').gen)
     expect(results).toHaveLength(650)
+  })
+})
+
+describe('scanTree filters', () => {
+  /** getFile מזויף: גודל לפי שם; ערך Error נזרק. */
+  function filtered(tree: Tree, query: string, files: Record<string, number | Error>, onGet?: () => void) {
+    const { adapter, root, calls } = memoryAdapter(tree)
+    const gets: string[] = []
+    adapter.getFile = async (entry) => {
+      gets.push(entry.id)
+      onGet?.()
+      const value = files[entry.name]
+      if (value instanceof Error) throw value
+      return { size: value, lastModified: 1000, type: 'application/pdf' } as File
+    }
+    const controller = new AbortController()
+    const parsed = parseQuery(query)
+    const gen = scanTree(adapter, root, compilePattern(parsed.pattern), controller.signal, parsed.filters)
+    return { gen, gets, calls, controller }
+  }
+
+  const tree: Tree = {
+    children: ['small.pdf', 'big.pdf', 'big.txt', 'thumb.pdf', { dir: 'x.pdf', children: ['deep.pdf'] }],
+  }
+  const sizes = { 'small.pdf': 10, 'big.pdf': 2 * 1024 ** 2, 'thumb.pdf': 2 * 1024 ** 2, 'deep.pdf': 3 * 1024 ** 2 }
+
+  it('returns only large matches, with details, reading only candidate files', async () => {
+    const { gen, gets } = filtered(tree, '*.pdf size:>1mb -thumb', sizes)
+    const results = await collect(gen)
+    expect(ids(results)).toEqual(['root/big.pdf', 'root/x.pdf/deep.pdf'])
+    expect(results[0].entry).toMatchObject({ size: 2 * 1024 ** 2, modified: 1000, mimeType: 'application/pdf' })
+    expect(gets).toEqual(['root/small.pdf', 'root/big.pdf', 'root/x.pdf/deep.pdf'])
+  })
+
+  it('does not call getFile without size/modified filters and still descends past filtered folders', async () => {
+    const { gen, gets, calls } = filtered(tree, 'type:pdf -x*', {})
+    expect((await collect(gen)).map((r) => r.entry.name)).toEqual(['small.pdf', 'big.pdf', 'thumb.pdf', 'deep.pdf'])
+    expect(gets).toEqual([])
+    expect(calls).toEqual(['root', 'root/x.pdf'])
+  })
+
+  it('skips files whose getFile fails with FsError (missing, permission) and continues', async () => {
+    const { gen } = filtered({ children: ['gone', 'locked', 'ok'] }, 'size:>=0kb', {
+      gone: new FsError('not-found', 'x'),
+      locked: new FsError('permission', 'x'),
+      ok: 1,
+    })
+    expect(ids(await collect(gen))).toEqual(['root/ok'])
+  })
+
+  it('rethrows non-FsError from getFile', async () => {
+    const { gen } = filtered({ children: ['a'] }, 'size:>0kb', { a: new TypeError('bug') })
+    await expect(collect(gen)).rejects.toThrow(TypeError)
+  })
+
+  it('yields nothing when aborted while getFile is pending', async () => {
+    const run = filtered({ children: ['a', 'b'] }, 'size:>0kb', { a: 1, b: 1 }, () => run.controller.abort())
+    expect(await collect(run.gen)).toEqual([])
+    expect(run.gets).toEqual(['root/a'])
   })
 })
 
