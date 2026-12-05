@@ -24,6 +24,23 @@ export interface FileSystemEntry {
   folder?: FolderRef
 }
 
+/** סיכום תוכן תיקייה בכל העומק (בלי התיקייה עצמה). */
+export interface FolderSummary {
+  /** תיקיות משנה בכל העומק, כולל תיקיות שלא נסרקות (SKIP_DIRS) או שלא נקראו. */
+  folders: number
+  /** קבצים בכל העומק, כולל קבצים שגודלם לא נקרא. */
+  files: number
+  /** סכום הבתים של הקבצים שנקראו. */
+  totalSize: number
+  /** תיקיות משנה וקבצים שלא ניתן היה לקרוא; 0 = תוצאה מלאה. */
+  skipped: number
+}
+
+export type FolderSummaryState =
+  | { status: 'loading' }
+  | { status: 'ready'; summary: FolderSummary }
+  | { status: 'error'; message: string }
+
 /** תיקיות המערכת שהדפדפן יכול להציע כנקודת פתיחה בחלון הבחירה. */
 export type SpecialFolderKey = 'desktop' | 'documents' | 'downloads' | 'pictures'
 

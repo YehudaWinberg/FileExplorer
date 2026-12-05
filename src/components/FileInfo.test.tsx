@@ -154,11 +154,13 @@ describe('FileInfo in the details pane', () => {
 
     await select('Documents')
     expect(details()).toBeNull()
+    expect(screen.getByRole('complementary', { name: 'פרטי תיקייה' })).toBeTruthy()
 
     await select('Vacation.jpg')
     await act(async () => fireEvent.doubleClick(row('Documents')))
     await screen.findByText('Report.pdf')
     expect(details()).toBeNull()
+    expect(screen.queryByRole('complementary', { name: 'פרטי תיקייה' })).toBeNull()
   })
 
   it('shows dimensions and all EXIF tags for an image with EXIF', async () => {
